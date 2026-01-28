@@ -1,0 +1,78 @@
+local gui = Instance.new("ScreenGui")
+gui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 100)
+frame.Position = UDim2.new(0.5, -100, 0.5, -50)
+frame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+frame.Parent = gui
+
+local onButton = Instance.new("TextButton")
+onButton.Text = "On"
+onButton.Size = UDim2.new(0.5, 0, 1, 0)
+onButton.Position = UDim2.new(0, 0, 0, 0)
+onButton.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+onButton.Parent = frame
+
+local offButton = Instance.new("TextButton")
+offButton.Text = "Off"
+offButton.Size = UDim2.new(0.5, 0, 1, 0)
+offButton.Position = UDim2.new(0.5, 0, 0, 0)
+offButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+offButton.Parent = frame
+
+local enabled = false
+local forces = {}
+local gravity = workspace.Gravity
+local connection
+
+local function isValidPart(part)
+    if not part:IsA("BasePart") or part.Anchored then return false end
+    local humanoid = part:FindFirstAncestorWhichIsA("Humanoid")
+    if humanoid then return false end -- Exclude character parts
+    return true
+end
+
+local function applyForce(part)
+    if not isValidPart(part) or forces[part] then return end
+    local force = Instance.new("BodyForce")
+    force.Force = Vector3.new(0, part:GetMass() * gravity * 2, 0)
+    force.Parent = part
+    forces[part] = force
+end
+
+local function removeForce(part)
+    if forces[part] then
+        forces[part]:Destroy()
+        forces[part] = nil
+    end
+end
+
+local function enable()
+    if enabled then return end
+    enabled = true
+    for _, desc in ipairs(workspace:GetDescendants()) do
+        applyForce(desc)
+    end
+    connection = workspace.DescendantAdded:Connect(applyForce)
+end
+
+local function disable()
+    if not enabled then return end
+    enabled = false
+    for part in pairs(forces) do
+        removeForce(part)
+    end
+    if connection then
+        connection:Disconnect()
+        connection = nil
+    end
+end
+
+onButton.MouseButton1Click:Connect(enable)
+offButton.MouseButton1Click:Connect(disable)
+
+-- To handle parts being destroyed
+workspace.DescendantRemoving:Connect(function(desc)
+    removeForce(desc)
+end)
